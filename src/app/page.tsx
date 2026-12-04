@@ -13,6 +13,7 @@ import {
   ExternalLink,
   RefreshCw,
   UserPlus,
+  Download,
 } from "lucide-react";
 import type { Expense, Friend, Settlement } from "@/types/expense";
 import {
@@ -183,10 +184,44 @@ export default function HomePage() {
   }, [filteredExpenses]);
 
   const [todayLocal, setTodayLocal] = useState("");
+  const [monthlyBudget, setMonthlyBudget] = useState<number>(15000);
+  const [editingBudget, setEditingBudget] = useState(false);
 
   useEffect(() => {
     setTodayLocal(new Date().toLocaleDateString("en-CA"));
+    const saved = localStorage.getItem("expense_tracker_budget");
+    if (saved && !isNaN(Number(saved))) {
+      setMonthlyBudget(Number(saved));
+    }
   }, []);
+
+  const handleSaveBudget = (val: number) => {
+    const clean = Math.max(0, val);
+    setMonthlyBudget(clean);
+    localStorage.setItem("expense_tracker_budget", String(clean));
+    setEditingBudget(false);
+  };
+
+  const handleExportCSV = () => {
+    const headers = ["Date", "Title", "Category", "Paid By", "Split Type", "Total Amount", "Your Share"];
+    const rows = filteredExpenses.map((e) => [
+      e.date,
+      `"${e.title.replace(/"/g, '""')}"`,
+      e.category,
+      e.paidBy,
+      e.splitType,
+      e.amount,
+      getYourShareOfExpense(e),
+    ]);
+    const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `expenses-${todayLocal || "export"}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const todaySpend = useMemo(
     () =>
@@ -332,6 +367,14 @@ export default function HomePage() {
             <div className="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <h2 className="text-base font-semibold text-slate-900">Recent Expenses</h2>
               <div className="flex items-center gap-2">
+                <button
+                  onClick={handleExportCSV}
+                  title="Export CSV"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 bg-white hover:bg-slate-50"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">CSV</span>
+                </button>
                 <div className="relative flex-1 sm:w-52">
                   <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
@@ -494,6 +537,68 @@ export default function HomePage() {
               </form>
             </div>
 
+            {/* Monthly Budget */}
+            <div className="rounded-2xl bg-white border border-slate-200 shadow-2xs p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-base font-semibold text-slate-900">Monthly Budget</h2>
+                <button
+                  onClick={() => setEditingBudget((v) => !v)}
+                  className="text-xs font-medium text-emerald-600 hover:text-emerald-700"
+                >
+                  {editingBudget ? "Cancel" : "Edit"}
+                </button>
+              </div>
+              {editingBudget ? (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const input = (e.currentTarget.elements.namedItem("budget") as HTMLInputElement).value;
+                    handleSaveBudget(Number(input) || 0);
+                  }}
+                  className="flex gap-2"
+                >
+                  <input
+                    name="budget"
+                    type="number"
+                    defaultValue={monthlyBudget}
+                    className="flex-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs text-slate-900"
+                  />
+                  <button
+                    type="submit"
+                    className="px-3 py-1.5 rounded-xl text-xs font-medium bg-emerald-600 text-white"
+                  >
+                    Save
+                  </button>
+                </form>
+              ) : (
+                <>
+                  <div className="flex justify-between text-xs">
+                    <span className="text-slate-600">
+                      Spent: ₹{totalYourSpend.toLocaleString("en-IN", { maximumFractionDigits: 0 })}
+                    </span>
+                    <span className="font-medium text-slate-900">
+                      Limit: ₹{monthlyBudget.toLocaleString("en-IN")}
+                    </span>
+                  </div>
+                  <div className="h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all ${
+                        totalYourSpend > monthlyBudget ? "bg-rose-500" : "bg-emerald-500"
+                      }`}
+                      style={{
+                        width: `${Math.min(100, monthlyBudget > 0 ? Math.round((totalYourSpend / monthlyBudget) * 100) : 0)}%`,
+                      }}
+                    />
+                  </div>
+                  <p className="text-[11px] text-slate-400">
+                    {monthlyBudget >= totalYourSpend
+                      ? `₹${(monthlyBudget - totalYourSpend).toLocaleString("en-IN", { maximumFractionDigits: 0 })} remaining`
+                      : `Over budget by ₹${(totalYourSpend - monthlyBudget).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`}
+                  </p>
+                </>
+              )}
+            </div>
+
             {/* Category Breakdown */}
             <div className="rounded-2xl bg-white border border-slate-200 shadow-2xs p-5 space-y-3">
               <h2 className="text-base font-semibold text-slate-900">Spend by Category</h2>
@@ -516,10 +621,44 @@ export default function HomePage() {
   }, [filteredExpenses]);
 
   const [todayLocal, setTodayLocal] = useState("");
+  const [monthlyBudget, setMonthlyBudget] = useState<number>(15000);
+  const [editingBudget, setEditingBudget] = useState(false);
 
   useEffect(() => {
     setTodayLocal(new Date().toLocaleDateString("en-CA"));
+    const saved = localStorage.getItem("expense_tracker_budget");
+    if (saved && !isNaN(Number(saved))) {
+      setMonthlyBudget(Number(saved));
+    }
   }, []);
+
+  const handleSaveBudget = (val: number) => {
+    const clean = Math.max(0, val);
+    setMonthlyBudget(clean);
+    localStorage.setItem("expense_tracker_budget", String(clean));
+    setEditingBudget(false);
+  };
+
+  const handleExportCSV = () => {
+    const headers = ["Date", "Title", "Category", "Paid By", "Split Type", "Total Amount", "Your Share"];
+    const rows = filteredExpenses.map((e) => [
+      e.date,
+      `"${e.title.replace(/"/g, '""')}"`,
+      e.category,
+      e.paidBy,
+      e.splitType,
+      e.amount,
+      getYourShareOfExpense(e),
+    ]);
+    const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `expenses-${todayLocal || "export"}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const todaySpend = useMemo(
     () =>
@@ -566,6 +705,15 @@ export default function HomePage() {
           </div>
         </div>
       </main>
+
+      {/* Mobile Floating Add Button */}
+      <button
+        onClick={() => setShowAddModal(true)}
+        className="sm:hidden fixed bottom-5 right-5 z-40 w-14 h-14 rounded-full bg-emerald-600 text-white shadow-lg flex items-center justify-center hover:bg-emerald-700 active:scale-95 transition"
+        aria-label="Add Expense"
+      >
+        <Plus className="w-6 h-6" />
+      </button>
 
       {showAddModal && (
         <AddExpenseModal
