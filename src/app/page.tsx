@@ -182,20 +182,28 @@ export default function HomePage() {
     return Array.from(groups.values());
   }, [filteredExpenses]);
 
-  const todayLocal = new Date().toLocaleDateString("en-CA");
+  const [todayLocal, setTodayLocal] = useState("");
+
+  useEffect(() => {
+    setTodayLocal(new Date().toLocaleDateString("en-CA"));
+  }, []);
+
   const todaySpend = useMemo(
     () =>
-      expenses
-        .filter((exp) => exp.date === todayLocal)
-        .reduce((sum, exp) => sum + getYourShareOfExpense(exp), 0),
+      todayLocal
+        ? expenses
+            .filter((exp) => exp.date === todayLocal)
+            .reduce((sum, exp) => sum + getYourShareOfExpense(exp), 0)
+        : 0,
     [expenses, todayLocal]
   );
 
   const formatDayLabel = (dateStr: string) => {
-    const today = new Date().toLocaleDateString("en-CA");
-    const yesterday = new Date(Date.now() - 86400000).toLocaleDateString("en-CA");
-    if (dateStr === today) return "Today";
-    if (dateStr === yesterday) return "Yesterday";
+    if (todayLocal && dateStr === todayLocal) return "Today";
+    if (todayLocal) {
+      const yesterday = new Date(Date.now() - 86400000).toLocaleDateString("en-CA");
+      if (dateStr === yesterday) return "Yesterday";
+    }
     const d = new Date(dateStr + "T00:00:00");
     return isNaN(d.getTime())
       ? dateStr
@@ -507,20 +515,28 @@ export default function HomePage() {
     return Array.from(groups.values());
   }, [filteredExpenses]);
 
-  const todayLocal = new Date().toLocaleDateString("en-CA");
+  const [todayLocal, setTodayLocal] = useState("");
+
+  useEffect(() => {
+    setTodayLocal(new Date().toLocaleDateString("en-CA"));
+  }, []);
+
   const todaySpend = useMemo(
     () =>
-      expenses
-        .filter((exp) => exp.date === todayLocal)
-        .reduce((sum, exp) => sum + getYourShareOfExpense(exp), 0),
+      todayLocal
+        ? expenses
+            .filter((exp) => exp.date === todayLocal)
+            .reduce((sum, exp) => sum + getYourShareOfExpense(exp), 0)
+        : 0,
     [expenses, todayLocal]
   );
 
   const formatDayLabel = (dateStr: string) => {
-    const today = new Date().toLocaleDateString("en-CA");
-    const yesterday = new Date(Date.now() - 86400000).toLocaleDateString("en-CA");
-    if (dateStr === today) return "Today";
-    if (dateStr === yesterday) return "Yesterday";
+    if (todayLocal && dateStr === todayLocal) return "Today";
+    if (todayLocal) {
+      const yesterday = new Date(Date.now() - 86400000).toLocaleDateString("en-CA");
+      if (dateStr === yesterday) return "Yesterday";
+    }
     const d = new Date(dateStr + "T00:00:00");
     return isNaN(d.getTime())
       ? dateStr
