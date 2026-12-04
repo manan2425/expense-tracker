@@ -445,7 +445,7 @@ export default function HomePage() {
                           <div className="flex items-center gap-2.5 shrink-0">
                             <div className="text-right">
                               <p className="text-sm font-semibold text-slate-900">
-                                ₹{exp.amount.toLocaleString("en-IN")}
+                                ₹{(exp.amount ?? 0).toLocaleString("en-IN")}
                               </p>
                               {exp.splitType !== "personal" && (
                                 <p className="text-[11px] text-slate-400">
