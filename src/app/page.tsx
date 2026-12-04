@@ -173,7 +173,9 @@ export default function HomePage() {
 
   const groupedByDay = useMemo(() => {
     const groups = new Map<string, { date: string; total: number; items: Expense[] }>();
-    const sorted = [...filteredExpenses].sort((a, b) => b.date.localeCompare(a.date));
+    const sorted = [...filteredExpenses]
+      .reverse()
+      .sort((a, b) => b.date.localeCompare(a.date));
     for (const exp of sorted) {
       const existing = groups.get(exp.date) || { date: exp.date, total: 0, items: [] };
       existing.total += getYourShareOfExpense(exp);
