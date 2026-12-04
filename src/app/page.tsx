@@ -1,0 +1,483 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import {
+  Plus,
+  Users,
+  Wallet,
+  ArrowUpRight,
+  ArrowDownLeft,
+  CheckCircle2,
+  Trash2,
+  Search,
+  ExternalLink,
+  RefreshCw,
+  UserPlus,
+} from "lucide-react";
+import type { Expense, Friend, Settlement } from "@/types/expense";
+import {
+  calculateFriendBalances,
+  getYourShareOfExpense,
+  DEMO_EXPENSES,
+  DEMO_FRIENDS,
+  DEMO_SETTLEMENTS,
+} from "@/lib/balances";
+import { AddExpenseModal } from "@/components/AddExpenseModal";
+
+const SHEET_URL =
+  "https://docs.google.com/spreadsheets/d/1kP-sfgEu94ahEoyYKYsBytGNNBfHsu915ffO1CI6Iu8/edit?gid=0#gid=0";
+
+export default function HomePage() {
+  const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [friends, setFriends] = useState<Friend[]>([]);
+  const [settlements, setSettlements] = useState<Settlement[]>([]);
+  const [mode, setMode] = useState<"demo" | "sheets">("demo");
+  const [loading, setLoading] = useState(true);
+  const [showAddModal, setShowAddModal] = useState(false);
+
+  const [search, setSearch] = useState("");
+  const [filterType, setFilterType] = useState<"all" | "personal" | "shared">("all");
+  const [newFriendName, setNewFriendName] = useState("");
+
+  const loadData = async () => {
+    setLoading(true);
+    try {
+      const [expRes, frRes, setRes] = await Promise.all([
+        fetch("/api/expenses").then((r) => r.json()),
+        fetch("/api/friends").then((r) => r.json()),
+        fetch("/api/settlements").then((r) => r.json()),
+      ]);
+
+      if (expRes.mode === "sheets") {
+        setMode("sheets");
+        setExpenses(expRes.expenses || []);
+        setFriends(frRes.friends || []);
+        setSettlements(setRes.settlements || []);
+      } else {
+        setMode("demo");
+        setExpenses(DEMO_EXPENSES);
+        setFriends(DEMO_FRIENDS);
+        setSettlements(DEMO_SETTLEMENTS);
+      }
+    } catch (err) {
+      console.error("Failed to load data:", err);
+      setMode("demo");
+      setExpenses(DEMO_EXPENSES);
+      setFriends(DEMO_FRIENDS);
+      setSettlements(DEMO_SETTLEMENTS);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const handleAddExpense = async (expense: Expense) => {
+    setExpenses((prev) => [expense, ...prev]);
+    await fetch("/api/expenses", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(expense),
+    });
+  };
+
+  const handleDeleteExpense = async (id: string) => {
+    setExpenses((prev) => prev.filter((e) => e.id !== id));
+    await fetch(`/api/expenses?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+  };
+
+  const handleAddFriend = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newFriendName.trim()) return;
+    const friend: Friend = {
+      id: `f-${Date.now()}`,
+      name: newFriendName.trim(),
+    };
+    setFriends((prev) => [...prev, friend]);
+    setNewFriendName("");
+    await fetch("/api/friends", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(friend),
+    });
+  };
+
+  const handleSettleUp = async (friendName: string, netBalance: number) => {
+    if (netBalance === 0) return;
+    const settlement: Settlement = {
+      id: `set-${Date.now()}`,
+      date: new Date().toISOString().slice(0, 10),
+      from: netBalance < 0 ? "You" : friendName,
+      to: netBalance < 0 ? friendName : "You",
+      amount: Math.abs(netBalance),
+      note: "Settled via Expense Tracker",
+    };
+    setSettlements((prev) => [...prev, settlement]);
+    await fetch("/api/settlements", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(settlement),
+    });
+  };
+
+  const friendBalances = useMemo(
+    () => calculateFriendBalances(expenses, friends, settlements),
+    [expenses, friends, settlements]
+  );
+
+  const totalYouAreOwed = useMemo(
+    () => friendBalances.filter((b) => b.netBalance > 0).reduce((s, b) => s + b.netBalance, 0),
+    [friendBalances]
+  );
+
+  const totalYouOwe = useMemo(
+    () =>
+      friendBalances
+        .filter((b) => b.netBalance < 0)
+        .reduce((s, b) => s + Math.abs(b.netBalance), 0),
+    [friendBalances]
+  );
+
+  const totalYourSpend = useMemo(
+    () => expenses.reduce((sum, exp) => sum + getYourShareOfExpense(exp), 0),
+    [expenses]
+  );
+
+  const categoryTotals = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const exp of expenses) {
+      const share = getYourShareOfExpense(exp);
+      if (share > 0) {
+        map.set(exp.category, (map.get(exp.category) || 0) + share);
+      }
+    }
+    return Array.from(map.entries()).sort((a, b) => b[1] - a[1]);
+  }, [expenses]);
+
+  const filteredExpenses = useMemo(() => {
+    return expenses.filter((exp) => {
+      const matchesSearch =
+        exp.title.toLowerCase().includes(search.toLowerCase()) ||
+        exp.category.toLowerCase().includes(search.toLowerCase()) ||
+        exp.paidBy.toLowerCase().includes(search.toLowerCase());
+      const matchesType =
+        filterType === "all" ||
+        (filterType === "personal" && exp.splitType === "personal") ||
+        (filterType === "shared" && exp.splitType !== "personal");
+      return matchesSearch && matchesType;
+    });
+  }, [expenses, search, filterType]);
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900">
+      {/* Top Navbar */}
+      <header className="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-slate-200">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-xs">
+              <Wallet className="w-5 h-5" />
+            </div>
+            <div>
+              <h1 className="text-base sm:text-lg font-bold tracking-tight text-slate-900">
+                SplitSheet
+              </h1>
+              <p className="text-xs text-slate-500 hidden sm:block">
+                Expense Tracker &amp; Splitwise • Google Sheets Backend
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${
+                mode === "sheets"
+                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                  : "bg-amber-50 text-amber-700 border-amber-200"
+              }`}
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  mode === "sheets" ? "bg-emerald-500" : "bg-amber-500"
+                }`}
+              />
+              {mode === "sheets" ? "Live: Google Sheets" : "Demo Mode (Local)"}
+            </span>
+
+            <a
+              href={SHEET_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50"
+            >
+              Open Sheet
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+
+            <button
+              onClick={loadData}
+              title="Refresh from Google Sheets"
+              className="p-2 rounded-xl text-slate-500 hover:text-slate-700 hover:bg-slate-100 border border-slate-200 bg-white"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+            </button>
+
+            <button
+              onClick={() => setShowAddModal(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add Expense</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+        {/* Summary Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="rounded-2xl bg-white p-5 border border-slate-200 shadow-2xs">
+            <p className="text-xs font-medium text-slate-500">Your Total Spend</p>
+            <p className="mt-1.5 text-2xl font-bold text-slate-900">
+              ₹{totalYourSpend.toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+            </p>
+            <p className="mt-1 text-xs text-slate-400">Personal + your share of splits</p>
+          </div>
+
+          <div className="rounded-2xl bg-white p-5 border border-slate-200 shadow-2xs">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-medium text-slate-500">You Are Owed</p>
+              <ArrowDownLeft className="w-4 h-4 text-emerald-600" />
+            </div>
+            <p className="mt-1.5 text-2xl font-bold text-emerald-600">
+              ₹{totalYouAreOwed.toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+            </p>
+            <p className="mt-1 text-xs text-slate-400">From friends</p>
+          </div>
+
+          <div className="rounded-2xl bg-white p-5 border border-slate-200 shadow-2xs">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-medium text-slate-500">You Owe</p>
+              <ArrowUpRight className="w-4 h-4 text-rose-600" />
+            </div>
+            <p className="mt-1.5 text-2xl font-bold text-rose-600">
+              ₹{totalYouOwe.toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+            </p>
+            <p className="mt-1 text-xs text-slate-400">To friends</p>
+          </div>
+
+          <div className="rounded-2xl bg-white p-5 border border-slate-200 shadow-2xs">
+            <p className="text-xs font-medium text-slate-500">Net Split Balance</p>
+            <p
+              className={`mt-1.5 text-2xl font-bold ${
+                totalYouAreOwed - totalYouOwe >= 0 ? "text-emerald-600" : "text-rose-600"
+              }`}
+            >
+              {totalYouAreOwed - totalYouOwe >= 0 ? "+" : "-"}₹
+              {Math.abs(totalYouAreOwed - totalYouOwe).toLocaleString("en-IN", {
+                maximumFractionDigits: 2,
+              })}
+            </p>
+            <p className="mt-1 text-xs text-slate-400">Overall with friends</p>
+          </div>
+        </div>
+
+        {/* Main Content Grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Expenses List */}
+          <div className="lg:col-span-2 rounded-2xl bg-white border border-slate-200 shadow-2xs overflow-hidden">
+            <div className="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <h2 className="text-base font-semibold text-slate-900">Recent Expenses</h2>
+              <div className="flex items-center gap-2">
+                <div className="relative flex-1 sm:w-52">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    placeholder="Search expenses..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    className="w-full pl-9 pr-3 py-1.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none"
+                  />
+                </div>
+                <select
+                  value={filterType}
+                  onChange={(e) => setFilterType(e.target.value as "all" | "personal" | "shared")}
+                  className="rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs text-slate-700 bg-white focus:border-emerald-500 focus:outline-none"
+                >
+                  <option value="all">All</option>
+                  <option value="personal">Personal</option>
+                  <option value="shared">Shared</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="divide-y divide-slate-100">
+              {filteredExpenses.length === 0 ? (
+                <div className="p-10 text-center text-sm text-slate-500">
+                  No expenses found. Click &ldquo;Add Expense&rdquo; to log one!
+                </div>
+              ) : (
+                filteredExpenses.map((exp) => (
+                  <div
+                    key={exp.id}
+                    className="p-4 sm:px-5 flex items-center justify-between gap-4 hover:bg-slate-50/70 transition"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm font-medium text-slate-900 truncate">{exp.title}</p>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
+                            exp.splitType === "personal"
+                              ? "bg-slate-100 text-slate-600"
+                              : "bg-emerald-50 text-emerald-700"
+                          }`}
+                        >
+                          {exp.splitType === "personal" ? "Personal" : `Split (${exp.splitType})`}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        {exp.date} • {exp.category} • Paid by{" "}
+                        <span className="font-medium text-slate-700">{exp.paidBy}</span>
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-3 shrink-0">
+                      <div className="text-right">
+                        <p className="text-sm font-semibold text-slate-900">
+                          ₹{exp.amount.toLocaleString("en-IN")}
+                        </p>
+                        {exp.splitType !== "personal" && (
+                          <p className="text-[11px] text-slate-400">
+                            Your share: ₹{getYourShareOfExpense(exp).toLocaleString("en-IN")}
+                          </p>
+                        )}
+                      </div>
+                      <button
+                        onClick={() => handleDeleteExpense(exp.id)}
+                        title="Delete expense"
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          {/* Right Column: Splitwise Friends + Category Breakdown */}
+          <div className="space-y-6">
+            {/* Friends & Balances */}
+            <div className="rounded-2xl bg-white border border-slate-200 shadow-2xs p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Users className="w-4 h-4 text-emerald-600" />
+                  <h2 className="text-base font-semibold text-slate-900">Friends &amp; Splits</h2>
+                </div>
+              </div>
+
+              <div className="space-y-2.5">
+                {friendBalances.length === 0 ? (
+                  <p className="text-xs text-slate-500">No friends added yet.</p>
+                ) : (
+                  friendBalances.map((fb) => (
+                    <div
+                      key={fb.name}
+                      className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100"
+                    >
+                      <div>
+                        <p className="text-sm font-medium text-slate-900">{fb.name}</p>
+                        <p
+                          className={`text-xs font-medium ${
+                            fb.netBalance > 0
+                              ? "text-emerald-600"
+                              : fb.netBalance < 0
+                              ? "text-rose-600"
+                              : "text-slate-400"
+                          }`}
+                        >
+                          {fb.netBalance > 0
+                            ? `Owes you ₹${fb.netBalance.toLocaleString("en-IN")}`
+                            : fb.netBalance < 0
+                            ? `You owe ₹${Math.abs(fb.netBalance).toLocaleString("en-IN")}`
+                            : "Settled up"}
+                        </p>
+                      </div>
+                      {fb.netBalance !== 0 ? (
+                        <button
+                          onClick={() => handleSettleUp(fb.name, fb.netBalance)}
+                          className="px-2.5 py-1 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-200"
+                        >
+                          Settle Up
+                        </button>
+                      ) : (
+                        <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <form onSubmit={handleAddFriend} className="flex gap-2 pt-2 border-t border-slate-100">
+                <input
+                  type="text"
+                  placeholder="Add friend name..."
+                  value={newFriendName}
+                  onChange={(e) => setNewFriendName(e.target.value)}
+                  className="flex-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-900 text-white hover:bg-slate-800"
+                >
+                  <UserPlus className="w-3.5 h-3.5" />
+                  Add
+                </button>
+              </form>
+            </div>
+
+            {/* Category Breakdown */}
+            <div className="rounded-2xl bg-white border border-slate-200 shadow-2xs p-5 space-y-3">
+              <h2 className="text-base font-semibold text-slate-900">Spend by Category</h2>
+              {categoryTotals.length === 0 ? (
+                <p className="text-xs text-slate-500">No spending data yet.</p>
+              ) : (
+                <div className="space-y-3">
+                  {categoryTotals.map(([cat, amt]) => {
+                    const pct = totalYourSpend > 0 ? Math.round((amt / totalYourSpend) * 100) : 0;
+                    return (
+                      <div key={cat} className="space-y-1">
+                        <div className="flex justify-between text-xs">
+                          <span className="font-medium text-slate-700">{cat}</span>
+                          <span className="text-slate-500">
+                            ₹{amt.toLocaleString("en-IN")} ({pct}%)
+                          </span>
+                        </div>
+                        <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-emerald-500"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </main>
+
+      {showAddModal && (
+        <AddExpenseModal
+          friends={friends}
+          onClose={() => setShowAddModal(false)}
+          onSave={handleAddExpense}
+        />
+      )}
+    </div>
+  );
+}
