@@ -233,16 +233,20 @@ export default function HomePage() {
     [expenses, todayLocal]
   );
 
+  const formatDDMMYYYY = (dateStr: string) => {
+    const parts = dateStr.split("-");
+    if (parts.length !== 3) return dateStr;
+    return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  };
+
   const formatDayLabel = (dateStr: string) => {
-    if (todayLocal && dateStr === todayLocal) return "Today";
+    const formatted = formatDDMMYYYY(dateStr);
+    if (todayLocal && dateStr === todayLocal) return `Today (${formatted})`;
     if (todayLocal) {
       const yesterday = new Date(Date.now() - 86400000).toLocaleDateString("en-CA");
-      if (dateStr === yesterday) return "Yesterday";
+      if (dateStr === yesterday) return `Yesterday (${formatted})`;
     }
-    const d = new Date(dateStr + "T00:00:00");
-    return isNaN(d.getTime())
-      ? dateStr
-      : d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+    return formatted;
   };
 
   return (
@@ -670,16 +674,20 @@ export default function HomePage() {
     [expenses, todayLocal]
   );
 
+  const formatDDMMYYYY = (dateStr: string) => {
+    const parts = dateStr.split("-");
+    if (parts.length !== 3) return dateStr;
+    return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  };
+
   const formatDayLabel = (dateStr: string) => {
-    if (todayLocal && dateStr === todayLocal) return "Today";
+    const formatted = formatDDMMYYYY(dateStr);
+    if (todayLocal && dateStr === todayLocal) return `Today (${formatted})`;
     if (todayLocal) {
       const yesterday = new Date(Date.now() - 86400000).toLocaleDateString("en-CA");
-      if (dateStr === yesterday) return "Yesterday";
+      if (dateStr === yesterday) return `Yesterday (${formatted})`;
     }
-    const d = new Date(dateStr + "T00:00:00");
-    return isNaN(d.getTime())
-      ? dateStr
-      : d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+    return formatted;
   };
 
   return (
