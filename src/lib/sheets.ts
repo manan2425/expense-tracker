@@ -177,6 +177,16 @@ async function getAllRows(): Promise<string[][]> {
   return (res.data.values || []) as string[][];
 }
 
+function toDDMMYYYY(dateStr: string): string {
+  const m = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : dateStr;
+}
+
+function toYYYYMMDD(dateStr: string): string {
+  const m = dateStr.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : dateStr;
+}
+
 export async function fetchExpensesFromSheet(): Promise<Expense[]> {
   const rows = await getAllRows();
   return rows
@@ -190,7 +200,7 @@ export async function fetchExpensesFromSheet(): Promise<Expense[]> {
       }
       return {
         id: String(r[0]),
-        date: String(r[1] || ""),
+        date: toYYYYMMDD(String(r[1] || "")),
         title: String(r[3] || ""),
         amount: Number(r[4] || 0),
         category: (r[5] || "Other") as Category,
@@ -214,7 +224,7 @@ export async function appendExpenseToSheet(expense: Expense): Promise<void> {
       values: [
         [
           expense.id,
-          expense.date,
+          toDDMMYYYY(expense.date),
           "expense",
           expense.title,
           expense.amount,
@@ -286,7 +296,7 @@ export async function appendFriendToSheet(friend: Friend): Promise<void> {
       values: [
         [
           friend.id,
-          new Date().toISOString().slice(0, 10),
+          toDDMMYYYY(new Date().toLocaleDateString("en-CA")),
           "friend",
           friend.name,
           0,
@@ -308,7 +318,7 @@ export async function fetchSettlementsFromSheet(): Promise<Settlement[]> {
     .filter((r) => r[0] && r[2] === "settlement")
     .map((r) => ({
       id: String(r[0]),
-      date: String(r[1] || ""),
+      date: toYYYYMMDD(String(r[1] || "")),
       from: String(r[6] || ""),
       to: String(r[7] || ""),
       amount: Number(r[4] || 0),
@@ -329,7 +339,7 @@ export async function appendSettlementToSheet(settlement: Settlement): Promise<v
       values: [
         [
           settlement.id,
-          settlement.date,
+          toDDMMYYYY(settlement.date),
           "settlement",
           `Settlement: ${settlement.from} -> ${settlement.to}`,
           settlement.amount,
