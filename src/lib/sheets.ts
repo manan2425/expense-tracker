@@ -181,6 +181,7 @@ async function getAllRows(): Promise<string[][]> {
     spreadsheetId: SHEET_ID,
     range: `${TAB}!A2:K`,
     valueRenderOption: "UNFORMATTED_VALUE",
+    dateTimeRenderOption: "FORMATTED_STRING",
   });
   return (res.data.values || []) as string[][];
 }
