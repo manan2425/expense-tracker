@@ -182,9 +182,18 @@ export default function HomePage() {
     return Array.from(groups.values());
   }, [filteredExpenses]);
 
+  const todayLocal = new Date().toLocaleDateString("en-CA");
+  const todaySpend = useMemo(
+    () =>
+      expenses
+        .filter((exp) => exp.date === todayLocal)
+        .reduce((sum, exp) => sum + getYourShareOfExpense(exp), 0),
+    [expenses, todayLocal]
+  );
+
   const formatDayLabel = (dateStr: string) => {
-    const today = new Date().toISOString().slice(0, 10);
-    const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    const today = new Date().toLocaleDateString("en-CA");
+    const yesterday = new Date(Date.now() - 86400000).toLocaleDateString("en-CA");
     if (dateStr === today) return "Today";
     if (dateStr === yesterday) return "Yesterday";
     const d = new Date(dateStr + "T00:00:00");
@@ -261,11 +270,13 @@ export default function HomePage() {
         {/* Summary Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <div className="rounded-2xl bg-white p-3.5 sm:p-5 border border-slate-200 shadow-2xs">
-            <p className="text-[11px] sm:text-xs font-medium text-slate-500">Your Total Spend</p>
+            <p className="text-[11px] sm:text-xs font-medium text-slate-500">Today&apos;s Spend</p>
             <p className="mt-1 text-lg sm:text-2xl font-bold text-slate-900">
-              ₹{totalYourSpend.toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+              ₹{todaySpend.toLocaleString("en-IN", { maximumFractionDigits: 2 })}
             </p>
-            <p className="mt-0.5 text-[11px] text-slate-400 hidden sm:block">Personal + your share</p>
+            <p className="mt-0.5 text-[11px] text-slate-400">
+              Total: ₹{totalYourSpend.toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+            </p>
           </div>
 
           <div className="rounded-2xl bg-white p-3.5 sm:p-5 border border-slate-200 shadow-2xs">
@@ -496,9 +507,18 @@ export default function HomePage() {
     return Array.from(groups.values());
   }, [filteredExpenses]);
 
+  const todayLocal = new Date().toLocaleDateString("en-CA");
+  const todaySpend = useMemo(
+    () =>
+      expenses
+        .filter((exp) => exp.date === todayLocal)
+        .reduce((sum, exp) => sum + getYourShareOfExpense(exp), 0),
+    [expenses, todayLocal]
+  );
+
   const formatDayLabel = (dateStr: string) => {
-    const today = new Date().toISOString().slice(0, 10);
-    const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    const today = new Date().toLocaleDateString("en-CA");
+    const yesterday = new Date(Date.now() - 86400000).toLocaleDateString("en-CA");
     if (dateStr === today) return "Today";
     if (dateStr === yesterday) return "Yesterday";
     const d = new Date(dateStr + "T00:00:00");

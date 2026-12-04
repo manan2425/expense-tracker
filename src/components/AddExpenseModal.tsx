@@ -24,7 +24,7 @@ interface AddExpenseModalProps {
 export function AddExpenseModal({ friends, onClose, onSave }: AddExpenseModalProps) {
   const [title, setTitle] = useState("");
   const [amount, setAmount] = useState("");
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => new Date().toLocaleDateString("en-CA"));
   const [category, setCategory] = useState<Category>("Food & Dining");
   const [paidBy, setPaidBy] = useState("You");
   const [splitType, setSplitType] = useState<SplitType>("personal");
