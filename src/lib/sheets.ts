@@ -167,12 +167,20 @@ function computeFriendImpact(exp: Expense): number {
   return -Math.round(yourShare * 100) / 100;
 }
 
+function parseAmount(val: unknown): number {
+  if (typeof val === "number") return isNaN(val) ? 0 : val;
+  const cleaned = String(val ?? "0").replace(/[^0-9.-]/g, "");
+  const num = Number(cleaned);
+  return isNaN(num) ? 0 : num;
+}
+
 async function getAllRows(): Promise<string[][]> {
   await ensureHeaders();
   const sheets = getSheetsClient();
   const res = await sheets.spreadsheets.values.get({
     spreadsheetId: SHEET_ID,
     range: `${TAB}!A2:K`,
+    valueRenderOption: "UNFORMATTED_VALUE",
   });
   return (res.data.values || []) as string[][];
 }
@@ -202,7 +210,7 @@ export async function fetchExpensesFromSheet(): Promise<Expense[]> {
         id: String(r[0]),
         date: toYYYYMMDD(String(r[1] || "")),
         title: String(r[3] || ""),
-        amount: Number(r[4] || 0),
+        amount: parseAmount(r[4]),
         category: (r[5] || "Other") as Category,
         paidBy: String(r[6] || "You"),
         splitType: (r[7] || "personal") as SplitType,
@@ -321,7 +329,7 @@ export async function fetchSettlementsFromSheet(): Promise<Settlement[]> {
       date: toYYYYMMDD(String(r[1] || "")),
       from: String(r[6] || ""),
       to: String(r[7] || ""),
-      amount: Number(r[4] || 0),
+      amount: parseAmount(r[4]),
       note: r[10] ? String(r[10]) : "",
     }));
 }
