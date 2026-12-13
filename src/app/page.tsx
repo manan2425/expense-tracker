@@ -188,6 +188,11 @@ export default function HomePage() {
   const [todayLocal, setTodayLocal] = useState("");
   const [monthlyBudget, setMonthlyBudget] = useState<number>(15000);
   const [editingBudget, setEditingBudget] = useState(false);
+  const [startingBalance, setStartingBalance] = useState<number>(0);
+  const [editingBalance, setEditingBalance] = useState(false);
+  const [totalCredits, setTotalCredits] = useState<number>(0);
+  const [creditInput, setCreditInput] = useState("");
+  const [showCreditBox, setShowCreditBox] = useState(false);
 
   useEffect(() => {
     setTodayLocal(new Date().toLocaleDateString("en-CA"));
@@ -195,7 +200,32 @@ export default function HomePage() {
     if (saved && !isNaN(Number(saved))) {
       setMonthlyBudget(Number(saved));
     }
+    const savedBal = localStorage.getItem("expense_tracker_starting_balance");
+    if (savedBal && !isNaN(Number(savedBal))) {
+      setStartingBalance(Number(savedBal));
+    }
+    const savedCredits = localStorage.getItem("expense_tracker_credits");
+    if (savedCredits && !isNaN(Number(savedCredits))) {
+      setTotalCredits(Number(savedCredits));
+    }
   }, []);
+
+  const handleSaveStartingBalance = (val: number) => {
+    setStartingBalance(val);
+    localStorage.setItem("expense_tracker_starting_balance", String(val));
+    setEditingBalance(false);
+  };
+
+  const handleAddCredit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const amt = parseFloat(creditInput);
+    if (isNaN(amt) || amt <= 0) return;
+    const next = totalCredits + amt;
+    setTotalCredits(next);
+    localStorage.setItem("expense_tracker_credits", String(next));
+    setCreditInput("");
+    setShowCreditBox(false);
+  };
 
   const handleSaveBudget = (val: number) => {
     const clean = Math.max(0, val);
@@ -250,6 +280,8 @@ export default function HomePage() {
     }
     return formatted;
   };
+
+  const currentBalance = startingBalance + totalCredits - totalYourSpend;
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
@@ -316,6 +348,101 @@ export default function HomePage() {
       </header>
 
       <main className="max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4 sm:space-y-6 pb-20 sm:pb-6">
+        {/* Current Balance Banner */}
+        <div className="rounded-2xl bg-white p-4 sm:p-5 border border-slate-200 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <p className="text-xs font-medium text-slate-500">Current Balance</p>
+              <button
+                onClick={() => setEditingBalance((v) => !v)}
+                className="text-[11px] font-medium text-emerald-600 hover:text-emerald-700"
+              >
+                {editingBalance ? "Cancel" : "Set Opening"}
+              </button>
+            </div>
+            {editingBalance ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const val = (e.currentTarget.elements.namedItem("opening") as HTMLInputElement).value;
+                  handleSaveStartingBalance(Number(val) || 0);
+                }}
+                className="flex items-center gap-2 mt-1.5"
+              >
+                <input
+                  name="opening"
+                  type="number"
+                  step="0.01"
+                  defaultValue={startingBalance}
+                  className="w-36 rounded-xl border border-slate-200 px-3 py-1.5 text-sm text-slate-900"
+                />
+                <button
+                  type="submit"
+                  className="px-3 py-1.5 rounded-xl text-xs font-medium bg-emerald-600 text-white"
+                >
+                  Save
+                </button>
+              </form>
+            ) : (
+              <p
+                className={`mt-1 text-2xl sm:text-3xl font-bold ${
+                  currentBalance >= 0 ? "text-slate-900" : "text-rose-600"
+                }`}
+              >
+                ₹{currentBalance.toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+              </p>
+            )}
+            <p className="mt-0.5 text-[11px] text-slate-400">
+              Opening: ₹{startingBalance.toLocaleString("en-IN")} + Credits: ₹
+              {totalCredits.toLocaleString("en-IN")} − Debits: ₹
+              {totalYourSpend.toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap">
+            {showCreditBox ? (
+              <form onSubmit={handleAddCredit} className="flex items-center gap-2">
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  required
+                  placeholder="Credit ₹..."
+                  value={creditInput}
+                  onChange={(e) => setCreditInput(e.target.value)}
+                  className="w-28 rounded-xl border border-slate-200 px-3 py-1.5 text-xs text-slate-900"
+                />
+                <button
+                  type="submit"
+                  className="px-3 py-1.5 rounded-xl text-xs font-medium bg-emerald-600 text-white hover:bg-emerald-700"
+                >
+                  Add
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowCreditBox(false)}
+                  className="px-2 py-1.5 rounded-xl text-xs text-slate-500 hover:bg-slate-100"
+                >
+                  Cancel
+                </button>
+              </form>
+            ) : (
+              <button
+                onClick={() => setShowCreditBox(true)}
+                className="px-3.5 py-2 rounded-xl text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
+              >
+                + Credit
+              </button>
+            )}
+            <button
+              onClick={() => setShowAddModal(true)}
+              className="px-3.5 py-2 rounded-xl text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100"
+            >
+              − Debit
+            </button>
+          </div>
+        </div>
+
         {/* Summary Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <div className="rounded-2xl bg-white p-3.5 sm:p-5 border border-slate-200 shadow-2xs">
@@ -614,7 +741,9 @@ export default function HomePage() {
                 <div className="space-y-3">
                   {categoryTotals.map(([cat, amt]) => {
                     const pct = totalYourSpend > 0 ? Math.round((amt / totalYourSpend) * 100) : 0;
-                    return (
+                    const currentBalance = startingBalance + totalCredits - totalYourSpend;
+
+  return (
                       <div key={cat} className="space-y-1">
                         <div className="flex justify-between text-xs">
                           <span className="font-medium text-slate-700">{cat}</span>
