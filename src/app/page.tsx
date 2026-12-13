@@ -211,8 +211,9 @@ export default function HomePage() {
   }, []);
 
   const handleSaveStartingBalance = (val: number) => {
-    setStartingBalance(val);
-    localStorage.setItem("expense_tracker_starting_balance", String(val));
+    const adjustedOpening = val + totalYourSpend - totalCredits;
+    setStartingBalance(adjustedOpening);
+    localStorage.setItem("expense_tracker_starting_balance", String(adjustedOpening));
     setEditingBalance(false);
   };
 
@@ -373,7 +374,7 @@ export default function HomePage() {
                   name="opening"
                   type="number"
                   step="0.01"
-                  defaultValue={startingBalance}
+                  defaultValue={currentBalance}
                   className="w-36 rounded-xl border border-slate-200 px-3 py-1.5 text-sm text-slate-900"
                 />
                 <button
