@@ -352,12 +352,12 @@ export default function HomePage() {
         <div className="rounded-2xl bg-white p-4 sm:p-5 border border-slate-200 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <p className="text-xs font-medium text-slate-500">Current Balance</p>
+              <p className="text-xs font-medium text-slate-500">Bank Balance</p>
               <button
                 onClick={() => setEditingBalance((v) => !v)}
                 className="text-[11px] font-medium text-emerald-600 hover:text-emerald-700"
               >
-                {editingBalance ? "Cancel" : "Set Opening"}
+                {editingBalance ? "Cancel" : "Edit"}
               </button>
             </div>
             {editingBalance ? (
@@ -393,9 +393,7 @@ export default function HomePage() {
               </p>
             )}
             <p className="mt-0.5 text-[11px] text-slate-400">
-              Opening: ₹{startingBalance.toLocaleString("en-IN")} + Credits: ₹
-              {totalCredits.toLocaleString("en-IN")} − Debits: ₹
-              {totalYourSpend.toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+              Updates automatically on Credit (+) &amp; Debit (−)
             </p>
           </div>
 
